@@ -1,5 +1,7 @@
 """人格设定：机器人不该把自己当"群管助手"标签。"""
 
+import json
+
 from src import llm
 from src.plugins import ai as ai_plugin
 from src.plugins import persona
@@ -69,3 +71,41 @@ def test_ai_system_prompt_is_reversible(store):
     """面板「恢复默认」依赖 DEFAULTS 里的提示词可读。"""
     default = llm.DEFAULTS["ai_system_prompt"]
     assert isinstance(default, str) and len(default) > 100
+
+
+async def test_persona_migrates_old_defaults(store, monkeypatch):
+    monkeypatch.setattr(persona, "get_store", lambda: store)
+    await store.set_kv(
+        "persona_card",
+        json.dumps(persona.LEGACY_DEFAULT_PERSONA, ensure_ascii=False),
+    )
+    card = await persona.get_persona()
+    assert "深度二次元宅" in card["personality"]
+    assert card["speech_style"] == persona.DEFAULT_PERSONA["speech_style"]
+    assert await store.get_kv("persona_version") == persona.PERSONA_VERSION
+
+
+async def test_persona_migration_keeps_custom_fields(store, monkeypatch):
+    monkeypatch.setattr(persona, "get_store", lambda: store)
+    old = dict(persona.LEGACY_DEFAULT_PERSONA)
+    old["personality"] = "我自定义的人格"
+    await store.set_kv("persona_card", json.dumps(old, ensure_ascii=False))
+    card = await persona.get_persona()
+    assert card["personality"] == "我自定义的人格"
+    assert "深度二次元宅" in card["speech_style"] or "二次元" in card["speech_style"]
+    assert card["speech_style"] != persona.LEGACY_DEFAULT_PERSONA["speech_style"]
+
+
+async def test_ai_prompt_migrates_old_default(store, monkeypatch):
+    monkeypatch.setattr(llm, "get_store", lambda: store)
+    await store.set_kv("ai_system_prompt", llm.LEGACY_AI_SYSTEM_PROMPT)
+    cfg = await llm.ai_config()
+    assert "深度二次元宅" in cfg["ai_system_prompt"]
+    assert await store.get_kv("ai_prompt_version") == llm.AI_PROMPT_VERSION
+
+
+async def test_ai_prompt_migration_keeps_custom_prompt(store, monkeypatch):
+    monkeypatch.setattr(llm, "get_store", lambda: store)
+    await store.set_kv("ai_system_prompt", "我自己的系统提示词")
+    cfg = await llm.ai_config()
+    assert cfg["ai_system_prompt"] == "我自己的系统提示词"

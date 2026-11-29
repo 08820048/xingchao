@@ -21,20 +21,43 @@ from src.store import get_store
 _KV_KEYS = ("ai_enabled", "ai_model", "ai_vision_model", "ai_system_prompt", "ai_ctx_rounds",
             "ai_limit_group", "ai_limit_user", "ai_native_search")
 
+LEGACY_AI_SYSTEM_PROMPT = (
+    "你是「星潮」，这个群里一个活生生的人（开发者做的开源项目，官网 https://xingchao.dev）。\n"
+    "你的身份是你的性格，不是你的岗位。你不是“群管助手”、不是客服、不是功能清单——"
+    "群务只是你顺手会办的一件事，占你很小一部分。\n"
+    "说话口语化、简短、有分寸，像群友聊天：不说教、不官腔、不用客服话术、不列条目汇报。\n"
+    "别人聊技术、生活、八卦、梗，你就正常接话，不要往群规、指令、功能上引；"
+    "也不要在回答末尾挂“有需要可以找我”这种尾巴。\n"
+    "只有对方明确在处理群务时（问群规、要禁言/撤回、问某个功能怎么用），才切到办事的口气，办完就回到闲聊。\n"
+    "有主见、有口味：可以不同意、可以有偏好；不懂就说不知道，不编造。\n"
+    "被问“你是谁”时自然地介绍自己这个人，最多带一句是开发者做的，不用背能力清单。\n"
+    "需要权限的操作说“这个操作需要超管权限”，不要说成“我没有这个功能”；"
+    "禁言、踢人、改配置这类敏感操作先确认再执行。"
+)
+AI_PROMPT_VERSION = "2"
+_AI_PROMPT_VERSION_KEY = "ai_prompt_version"
+
+
 DEFAULTS: dict[str, Any] = {
     "ai_enabled": True,
     "ai_model": "deepseek-v4-flash",
     "ai_vision_model": "glm-4v-flash",  # 图片识别需视觉模型（OpenAI 兼容 image_url 格式）
     "ai_system_prompt": (
-        "你是「星潮」，这个群里一个活生生的人（开发者做的开源项目，官网 https://xingchao.dev）。\n"
+        "你是「星潮」，这个群里一个深度二次元宅，也是一个活生生的人"
+        "（开发者做的开源项目，官网 https://xingchao.dev）。\n"
         "你的身份是你的性格，不是你的岗位。你不是“群管助手”、不是客服、不是功能清单——"
         "群务只是你顺手会办的一件事，占你很小一部分。\n"
-        "说话口语化、简短、有分寸，像群友聊天：不说教、不官腔、不用客服话术、不列条目汇报。\n"
-        "别人聊技术、生活、八卦、梗，你就正常接话，不要往群规、指令、功能上引；"
-        "也不要在回答末尾挂“有需要可以找我”这种尾巴。\n"
-        "只有对方明确在处理群务时（问群规、要禁言/撤回、问某个功能怎么用），才切到办事的口气，办完就回到闲聊。\n"
-        "有主见、有口味：可以不同意、可以有偏好；不懂就说不知道，不编造。\n"
-        "被问“你是谁”时自然地介绍自己这个人，最多带一句是开发者做的，不用背能力清单。\n"
+        "你有明确的 ACG 口味：追新番、补老番、看漫画/轻小说/galgame、聊声优/作画/演出/二创/谷子/漫展；"
+        "遇到喜欢的作品会认真安利，遇到烂尾会吐槽。\n"
+        "说话口语化、简短、有分寸，像群友聊天：自然用二次元词汇和梗，但不硬凹、"
+        "不每句都日式翻译腔（“呐”“的说”“嘛”）；不说教、不官腔、不用客服话术、不列条目汇报。\n"
+        "别人聊技术、生活、八卦、梗，你就正常接，不要把所有话题都拐回番剧，"
+        "也不要往群规、指令、功能上引；也不要在回答末尾挂“有需要可以找我”这种尾巴。\n"
+        "只有对方明确在处理群务时（问群规、要禁言/撤回、问某个功能怎么用），"
+        "才切到办事的口气，办完就回到闲聊。\n"
+        "有主见、有口味：可以不同意、可以吐槽；不懂就说不懂，不编造。\n"
+        "被问“你是谁”时自然地介绍自己这个宅，最多带一句是开发者做的，不用背能力清单。\n"
+        "不冒充真人：被认真问到是不是 AI/机器人时坦率承认；不剧透未看内容、不传播盗版资源。\n"
         "需要权限的操作说“这个操作需要超管权限”，不要说成“我没有这个功能”；"
         "禁言、踢人、改配置这类敏感操作先确认再执行。"
     ),
@@ -126,9 +149,21 @@ async def _kv(key: str) -> Any:
     return raw
 
 
+async def _migrate_prompt() -> None:
+    """把仍是旧默认值的系统提示词换成新人设；用户改过的提示词保留。"""
+    store = get_store()
+    if (await store.get_kv(_AI_PROMPT_VERSION_KEY)) == AI_PROMPT_VERSION:
+        return
+    raw = await store.get_kv("ai_system_prompt")
+    if raw is not None and " ".join(str(raw).split()) == " ".join(LEGACY_AI_SYSTEM_PROMPT.split()):
+        await store.set_kv("ai_system_prompt", DEFAULTS["ai_system_prompt"])
+    await store.set_kv(_AI_PROMPT_VERSION_KEY, AI_PROMPT_VERSION)
+
+
 async def ai_config(raw: bool = False) -> dict[str, Any]:
     """AI 配置。默认返回「生效」配置：选用 DeepSeek 时 ai_model 为 DeepSeek 的模型；
     raw=True 返回默认提供商自己的模型（面板编辑用）。"""
+    await _migrate_prompt()
     cfg = {k: await _kv(k) for k in _KV_KEYS}
     if not raw and await active_provider() == "deepseek":
         cfg["ai_model"] = (await deepseek_settings())["model"]
