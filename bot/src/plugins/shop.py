@@ -198,9 +198,11 @@ async def records_message(group_id: int, user_id: int) -> Message:
 
 
 async def add_item(group_id: int, name: str, price: int, description: str = "") -> tuple[bool, str]:
-    return await get_store().add_shop_item(
+    # store 层返回 (ok, item_id, msg)，此处压成 (ok, msg)
+    ok, _item_id, text = await get_store().add_shop_item(
         group_id, name, price, description=description
     )
+    return ok, text
 
 
 async def update_item(group_id: int, item_id: int, field: str, value: str) -> tuple[bool, str]:
@@ -262,11 +264,13 @@ async def handle_shop(
     if head in ("添加", "add"):
         if len(parts) < 3:
             await matcher.finish("用法：/商店 添加 <名称> <价格> [描述]（名称不要带空格）")
+        # 容忍照文档写的占位符包装：<名称> <价格> [描述] → 自动剥掉包装字符
+        cleaned = [p.strip().strip("<>[]（）()\"'\u201c\u201d\u2018\u2019") for p in parts]
         try:
-            price = int(parts[2])
+            price = int(cleaned[2])
         except ValueError:
             await matcher.finish("价格必须是整数")
-        _, text = await add_item(event.group_id, parts[1], price, " ".join(parts[3:]))
+        _, text = await add_item(event.group_id, cleaned[1], price, " ".join(cleaned[3:]))
         await matcher.send(text)
         return
     if head in ("设置", "set"):
