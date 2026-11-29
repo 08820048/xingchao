@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from nonebot import on_command
+from nonebot import on_command, on_regex
 from nonebot.adapters.onebot.v11 import GroupMessageEvent, Message, MessageSegment
 from nonebot.log import logger
 from nonebot.matcher import Matcher
@@ -292,12 +292,25 @@ def _digits(text: str) -> int:
 
 # ---------------------------------------------------------------- 指令
 
+# 兼容老习惯：直接发“签到”也触发，等价于 /签到。
+# 只匹配整条消息（允许首尾空白和常见标点），不会误伤“今天签到吗”这类聊天。
+PLAIN_SIGN_PATTERN = r"^\s*签到[!！。.~～\s]*$"
+PLAIN_SIGN_RE = re.compile(PLAIN_SIGN_PATTERN)
+plain_sign_cmd = on_regex(
+    PLAIN_SIGN_PATTERN, rule=GROUP_WHITELIST, priority=5, block=True
+)
 sign_cmd = on_command(
     "签到", aliases={"signin", "checkin"}, rule=GROUP_WHITELIST, priority=5, block=True
 )
 points_cmd = on_command(
     "积分", aliases={"points", "潮点", "筹码"}, rule=GROUP_WHITELIST, priority=5, block=True
 )
+
+
+@plain_sign_cmd.handle()
+async def handle_plain_sign(matcher: Matcher, event: GroupMessageEvent) -> None:
+    _, msg = await sign_in(event.group_id, event.user_id)
+    await matcher.send(msg)
 
 
 @sign_cmd.handle()

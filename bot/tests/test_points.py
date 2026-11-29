@@ -216,3 +216,10 @@ async def test_concurrent_transfers_do_not_go_negative(store: Store):
     )
     assert sum(1 for ok, *_ in results if ok) == 1
     assert await store.get_points(1, 1) == 40
+
+
+def test_plain_sign_regex_only_matches_plain_sign():
+    for text in ("签到", "  签到  ", "签到！", "签到。", "签到~", "签到\n"):
+        assert points.PLAIN_SIGN_RE.search(text), text
+    for text in ("/签到", "星潮签到", "今天签到", "签到 吗", "签到啦", "大家签到"):
+        assert not points.PLAIN_SIGN_RE.search(text), text
