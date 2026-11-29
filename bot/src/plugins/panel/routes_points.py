@@ -9,6 +9,7 @@ from datetime import datetime
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
+from src.membernames import member_names
 from src.permission import merged_whitelist
 from src.store import get_store
 
@@ -66,26 +67,35 @@ def register(app) -> None:
                         "fulfilled": 0, "rejected": 0, "buyers": 0, "gross": 0,
                         "refunded": 0, "top": [], "daily": [],
                     },
+                    "member_names": {},
                 },
             })
         store = get_store()
         day = datetime.now().astimezone().strftime("%Y-%m-%d")
+        accounts = await store.points_accounts(gid, 200)
+        ledger = await store.recent_points_ledger(gid, 50)
+        pending = await store.shop_redemptions(gid, status="pending", limit=50)
+        user_ids = (
+            {row["user_id"] for row in accounts}
+            | {row["user_id"] for row in ledger}
+            | {row["user_id"] for row in pending}
+        )
+        names = await member_names(_panel_bot(), gid, user_ids) if user_ids else {}
         return JSONResponse({
             "ok": True,
             "data": {
                 "group_id": gid,
                 "groups": groups,
                 "overview": await store.points_overview(gid, day),
-                "accounts": await store.points_accounts(gid, 200),
-                "ledger": await store.recent_points_ledger(gid, 50),
+                "accounts": accounts,
+                "ledger": ledger,
                 "settings": settings,
                 "limits": points_plugin.LIMITS,
                 "display": points_plugin.DISPLAY,
                 "shop_items": await store.shop_items(gid, include_disabled=True),
-                "pending_redemptions": await store.shop_redemptions(
-                    gid, status="pending", limit=50
-                ),
+                "pending_redemptions": pending,
                 "shop_stats": await store.shop_stats(gid, 30),
+                "member_names": names,
             },
         })
 

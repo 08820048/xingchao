@@ -59,6 +59,7 @@ type PointsData = {
   display: Record<string, string>;
   shop_items: ShopItem[];
   pending_redemptions: Redemption[];
+  member_names: Record<string, string>;
   shop_stats: {
     days: number;
     since: string;
@@ -107,6 +108,8 @@ export function PointsTab({ toast }: { toast: (t: string, ok?: boolean) => void 
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!d) return <Spinner className="m-8" />;
+
+  const nameOf = (userId: number) => d.member_names[String(userId)] || "";
 
   const dailyMap = new Map(d.shop_stats.daily.map((p) => [p.day, p]));
   const today = new Date();
@@ -512,7 +515,10 @@ export function PointsTab({ toast }: { toast: (t: string, ok?: boolean) => void 
                   {d.pending_redemptions.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell className="text-muted-foreground">{row.id}</TableCell>
-                      <TableCell className="font-mono">{row.user_id}</TableCell>
+                      <TableCell>
+                        <div className="truncate">{nameOf(row.user_id) || "—"}</div>
+                        <div className="text-muted-foreground font-mono text-xs">{row.user_id}</div>
+                      </TableCell>
                       <TableCell>{row.item_name}</TableCell>
                       <TableCell className="text-right tabular-nums">{row.price}</TableCell>
                       <TableCell className="text-xs">{row.user_note || "—"}</TableCell>
@@ -606,7 +612,7 @@ export function PointsTab({ toast }: { toast: (t: string, ok?: boolean) => void 
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-14">#</TableHead>
-                  <TableHead>QQ</TableHead>
+                  <TableHead>成员</TableHead>
                   <TableHead className="text-right">积分</TableHead>
                   <TableHead className="text-right">最后变动</TableHead>
                 </TableRow>
@@ -615,7 +621,10 @@ export function PointsTab({ toast }: { toast: (t: string, ok?: boolean) => void 
                 {d.accounts.map((a, i) => (
                   <TableRow key={a.user_id}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
-                    <TableCell className="font-mono">{a.user_id}</TableCell>
+                    <TableCell>
+                      <div className="max-w-56 truncate">{nameOf(a.user_id) || "—"}</div>
+                      <div className="text-muted-foreground font-mono text-xs">{a.user_id}</div>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{a.balance}</TableCell>
                     <TableCell className="text-muted-foreground text-right text-xs">{fmtTime(a.updated_at)}</TableCell>
                   </TableRow>
@@ -639,7 +648,7 @@ export function PointsTab({ toast }: { toast: (t: string, ok?: boolean) => void 
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-28">时间</TableHead>
-                  <TableHead>QQ</TableHead>
+                  <TableHead>成员</TableHead>
                   <TableHead className="text-right">变动</TableHead>
                   <TableHead className="text-right">余额</TableHead>
                   <TableHead>原因</TableHead>
@@ -649,7 +658,10 @@ export function PointsTab({ toast }: { toast: (t: string, ok?: boolean) => void 
                 {d.ledger.map((row, i) => (
                   <TableRow key={`${row.created_at}-${row.user_id}-${i}`}>
                     <TableCell className="text-muted-foreground text-xs">{fmtTime(row.created_at)}</TableCell>
-                    <TableCell className="font-mono">{row.user_id}</TableCell>
+                    <TableCell>
+                      <div className="max-w-48 truncate">{nameOf(row.user_id) || "—"}</div>
+                      <div className="text-muted-foreground font-mono text-xs">{row.user_id}</div>
+                    </TableCell>
                     <TableCell className={`text-right tabular-nums ${row.delta > 0 ? "text-emerald-600" : "text-rose-600"}`}>
                       {row.delta > 0 ? "+" : ""}{row.delta}
                     </TableCell>

@@ -18,7 +18,7 @@ import re
 from datetime import datetime
 
 from nonebot import on_command, on_regex
-from nonebot.adapters.onebot.v11 import GroupMessageEvent, Message, MessageSegment
+from nonebot.adapters.onebot.v11 import Bot, GroupMessageEvent, Message, MessageSegment
 from nonebot.log import logger
 from nonebot.matcher import Matcher
 from nonebot.params import CommandArg
@@ -173,13 +173,22 @@ async def points_message(group_id: int, user_id: int) -> Message:
     return msg
 
 
-async def leaderboard_message(group_id: int, limit: int = 10) -> Message:
+async def leaderboard_message(
+    group_id: int, limit: int = 10, bot: Bot | None = None
+) -> Message:
     rows = await get_store().top_points(group_id, max(1, min(20, limit)))
     if not rows:
         return _text("本群还没有人的积分上榜。发 /签到 或 /轮盘 开始赚积分吧。")
+    names: dict[int, str] = {}
+    if bot is not None:
+        from src.membernames import member_names
+
+        names = await member_names(bot, group_id, [user_id for user_id, _ in rows])
+    from src.membernames import display_name
+
     msg = _text("🪙 本群积分排行\n")
     for index, (user_id, points) in enumerate(rows, 1):
-        msg += f"{index}. {user_id}：{points}\n"
+        msg += f"{index}. {display_name(user_id, names.get(user_id, ''))}：{points}\n"
     return msg
 
 
@@ -321,7 +330,7 @@ async def handle_sign(matcher: Matcher, event: GroupMessageEvent) -> None:
 
 @points_cmd.handle()
 async def handle_points(
-    matcher: Matcher, event: GroupMessageEvent, args: Message = CommandArg()
+    matcher: Matcher, bot: Bot, event: GroupMessageEvent, args: Message = CommandArg()
 ) -> None:
     raw = args.extract_plain_text().strip()
     if not raw:
@@ -330,7 +339,7 @@ async def handle_points(
     parts = raw.split()
     head = parts[0]
     if head in ("排行", "排行榜", "rank", "top"):
-        await matcher.send(await leaderboard_message(event.group_id))
+        await matcher.send(await leaderboard_message(event.group_id, bot=bot))
         return
     if head in ("记录", "历史", "history"):
         await matcher.send(await history_message(event.group_id, event.user_id))

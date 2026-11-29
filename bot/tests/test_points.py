@@ -223,3 +223,19 @@ def test_plain_sign_regex_only_matches_plain_sign():
         assert points.PLAIN_SIGN_RE.search(text), text
     for text in ("/签到", "星潮签到", "今天签到", "签到 吗", "签到啦", "大家签到"):
         assert not points.PLAIN_SIGN_RE.search(text), text
+
+
+async def test_leaderboard_shows_member_names(store: Store, monkeypatch):
+    from src import membernames
+
+    monkeypatch.setattr(points, "get_store", lambda: store)
+
+    async def fake_names(bot, group_id, user_ids):
+        return {1: "小明", 2: "小红"}
+
+    monkeypatch.setattr(membernames, "member_names", fake_names)
+    await store.ensure_points(1, 1, 100)
+    await store.ensure_points(1, 2, 50)
+    text = (await points.leaderboard_message(1, 10, object())).extract_plain_text()
+    assert "小明（1）：100" in text
+    assert "小红（2）：50" in text

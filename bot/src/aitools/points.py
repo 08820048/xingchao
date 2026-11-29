@@ -117,7 +117,7 @@ async def _t_points_leaderboard(bot, event, args) -> str:
     gid = _gid(event, args)
     if not gid:
         return "错误：积分按群隔离，请在群里查看。"
-    return _plain(await points.leaderboard_message(gid, int(args.get("limit") or 10)))
+    return _plain(await points.leaderboard_message(gid, int(args.get("limit") or 10), bot))
 
 
 @tool(
