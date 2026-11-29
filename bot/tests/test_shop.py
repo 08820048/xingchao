@@ -214,3 +214,12 @@ async def test_stats_message(store: Store, monkeypatch):
     assert (await store.buy_shop_item(1, 1, item_id))[0]
     text = (await shop.stats_message(1, 30)).extract_plain_text()
     assert "兑换单 1 张" in text and "热门商品" in text and "头衔" in text
+
+
+async def test_plugin_add_item_returns_ok_and_text(store: Store, monkeypatch):
+    """/商店 添加 的包装函数必须把 store 的 (ok, item_id, msg) 压成 (ok, msg)。"""
+    monkeypatch.setattr(shop, "get_store", lambda: store)
+    ok, text = await shop.add_item(1, "回归商品", 10, "描述")
+    assert ok and "已上架" in text
+    [item] = await store.shop_items(1)
+    assert item["name"] == "回归商品" and item["price"] == 10
